@@ -1,0 +1,8 @@
+---
+- name: Configure production stack
+  hosts: webservers
+  become: true
+  roles:
+    - common
+    - secrets-fetch
+    - webserver

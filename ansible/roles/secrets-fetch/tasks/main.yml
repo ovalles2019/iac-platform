@@ -1,0 +1,66 @@
+---
+- name: Fetch application secret from AWS Secrets Manager
+  ansible.builtin.command:
+    cmd: >-
+      aws secretsmanager get-secret-value
+      --secret-id {{ app_secret_arn }}
+      --region {{ aws_region }}
+      --query SecretString
+      --output text
+  register: app_secret_raw
+  changed_when: false
+  no_log: true
+  when: app_secret_arn | length > 0
+
+- name: Parse application secret JSON
+  ansible.builtin.set_fact:
+    app_secret: "{{ app_secret_raw.stdout | from_json }}"
+  when: app_secret_arn | length > 0
+  no_log: true
+
+- name: Write non-sensitive app environment file
+  ansible.builtin.copy:
+    dest: /etc/app/environment
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      APP_ENV={{ app_secret.app_env | default(environment) }}
+      APP_PORT={{ app_port }}
+      AWS_REGION={{ aws_region }}
+      APP_LOGS_BUCKET={{ app_logs_bucket }}
+  when: app_secret_arn | length > 0
+
+- name: Fetch database credentials secret
+  ansible.builtin.command:
+    cmd: >-
+      aws secretsmanager get-secret-value
+      --secret-id {{ db_master_secret_arn }}
+      --region {{ aws_region }}
+      --query SecretString
+      --output text
+  register: db_secret_raw
+  changed_when: false
+  no_log: true
+  when: db_master_secret_arn | length > 0
+
+- name: Parse database secret JSON
+  ansible.builtin.set_fact:
+    db_secret: "{{ db_secret_raw.stdout | from_json }}"
+  when: db_master_secret_arn | length > 0
+  no_log: true
+
+- name: Write database connection file for applications
+  ansible.builtin.copy:
+    dest: /etc/app/database.env
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      DB_HOST={{ db_secret.host }}
+      DB_PORT={{ db_secret.port }}
+      DB_NAME={{ db_secret.dbname }}
+      DB_USER={{ db_secret.username }}
+      DB_PASSWORD={{ db_secret.password }}
+  when: db_master_secret_arn | length > 0
+  no_log: true

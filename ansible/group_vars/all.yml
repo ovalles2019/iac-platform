@@ -1,0 +1,14 @@
+---
+# Shared variables for all hosts
+ansible_user: ubuntu
+app_port: 8080
+app_name: demo-app
+
+# Populated by generate-inventory.sh from Terraform outputs
+environment: "{{ lookup('env', 'IAC_ENV') | default('dev', true) }}"
+aws_region: "{{ lookup('env', 'AWS_REGION') | default('us-east-1', true) }}"
+alb_dns_name: ""
+rds_endpoint: ""
+db_master_secret_arn: ""
+app_secret_arn: ""
+app_logs_bucket: ""

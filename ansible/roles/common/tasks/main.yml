@@ -1,0 +1,43 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - python3-pip
+      - jq
+      - unzip
+      - acl
+    state: present
+    update_cache: true
+
+- name: Ensure application user exists
+  ansible.builtin.user:
+    name: "{{ app_name }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/app
+    - /etc/app
+    - /var/log/app
+
+- name: Configure log rotation for application logs
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/app
+    mode: "0644"
+    content: |
+      /var/log/app/*.log {
+        daily
+        rotate 14
+        compress
+        missingok
+        notifempty
+        copytruncate
+      }

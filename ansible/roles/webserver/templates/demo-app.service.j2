@@ -1,0 +1,13 @@
+[Unit]
+Description=Demo application placeholder
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/app/environment
+EnvironmentFile=-/etc/app/database.env
+ExecStart=/usr/local/bin/demo-app.sh
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

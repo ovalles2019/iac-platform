@@ -1,0 +1,6 @@
+---
+- name: Bootstrap freshly provisioned instances
+  hosts: webservers
+  become: true
+  roles:
+    - common

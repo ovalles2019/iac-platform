@@ -1,0 +1,71 @@
+name: Ansible Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to configure
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  configure:
+    name: Configure (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.7
+
+      - name: Write backend config
+        working-directory: terraform/environments/${{ inputs.environment }}
+        run: |
+          cat > backend.hcl <<EOF
+          bucket         = "${{ secrets.TF_STATE_BUCKET }}"
+          key            = "${{ inputs.environment }}/terraform.tfstate"
+          region         = "${{ env.AWS_REGION }}"
+          dynamodb_table = "${{ secrets.TF_STATE_DYNAMODB_TABLE }}"
+          encrypt        = true
+          EOF
+
+      - name: Terraform init
+        working-directory: terraform/environments/${{ inputs.environment }}
+        run: terraform init -backend-config=backend.hcl
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible
+        run: pip install ansible
+
+      - name: Generate inventory and run playbook
+        env:
+          IAC_ENV: ${{ inputs.environment }}
+        run: |
+          chmod +x scripts/generate-inventory.sh
+          ./scripts/generate-inventory.sh "${{ inputs.environment }}"
+          cd ansible
+          ansible-playbook -i inventory/dynamic/hosts.ini playbooks/site.yml

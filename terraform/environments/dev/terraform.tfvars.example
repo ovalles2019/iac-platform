@@ -1,0 +1,5 @@
+aws_region            = "us-east-1"
+project_name          = "iac-platform"
+environment           = "dev"
+admin_cidr_blocks = ["YOUR.PUBLIC.IP/32"]
+ssh_key_name      = "your-ec2-keypair-name"

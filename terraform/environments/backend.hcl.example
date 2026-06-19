@@ -1,0 +1,5 @@
+bucket         = "iac-platform-terraform-state-123456789012"
+key            = "ENVIRONMENT/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "iac-platform-terraform-locks"
+encrypt        = true
