@@ -154,7 +154,7 @@ CI/CD workflows live in `.github/workflows/`:
 |----------|---------|--------------|
 | `ci.yml` | PR + push | `terraform validate`, `ansible-lint` (no AWS creds) |
 | `terraform-plan.yml` | PR | Plans dev + prod, comments on the PR |
-| `terraform-apply.yml` | Merge to `main` | Auto-applies **dev**; prod via manual dispatch |
+| `terraform-apply.yml` | Manual, or merge to `main` when `ENABLE_AUTO_APPLY=true` | Apply dev/prod |
 | `ansible-deploy.yml` | Manual | Runs Ansible against an environment |
 
 Full setup (OIDC, secrets, environments, branch protection): see [`.github/GITHUB_SETUP.md`](.github/GITHUB_SETUP.md).

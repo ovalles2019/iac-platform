@@ -8,7 +8,7 @@ This repository uses GitHub Actions for validation, Terraform plan/apply, and An
 |----------|---------|---------|
 | `ci.yml` | PR + push to `main` | `terraform fmt/validate`, `ansible-lint` (no AWS creds) |
 | `terraform-plan.yml` | Pull requests | Terraform plan for `dev` and `prod`, posts results as PR comments |
-| `terraform-apply.yml` | Push to `main` (dev only) or manual | Terraform apply; optional Ansible on dev |
+| `terraform-apply.yml` | Manual, or push to `main` when `ENABLE_AUTO_APPLY=true` | Terraform apply; optional Ansible |
 | `ansible-deploy.yml` | Manual | Run Ansible against an existing environment |
 
 ## 1. Create the GitHub repository
@@ -62,25 +62,30 @@ Add these under **Settings → Secrets and variables → Actions**:
 
 | Secret | Example | Used by |
 |--------|---------|---------|
-| `AWS_ROLE_ARN` | `arn:aws:iam::123456789012:role/github-actions-terraform` | All AWS workflows |
+| `AWS_ROLE_ARN` | `arn:aws:iam::123456789012:role/github-actions-terraform` | Plan/apply (OIDC — recommended) |
+| `AWS_ACCESS_KEY_ID` | — | Plan/apply (fallback if OIDC not set) |
+| `AWS_SECRET_ACCESS_KEY` | — | Plan/apply (fallback if OIDC not set) |
 | `TF_STATE_BUCKET` | `iac-platform-terraform-state-123456789012` | Plan/apply |
 | `TF_STATE_DYNAMODB_TABLE` | `iac-platform-terraform-locks` | Plan/apply |
 | `SSH_KEY_NAME` | `your-ec2-keypair-name` | Plan/apply |
 | `ADMIN_CIDR` | `203.0.113.10/32` | Plan/apply |
 
-Optional repository variable:
+Use **either** OIDC (`AWS_ROLE_ARN`) **or** access keys (`AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`).
+
+Optional repository variables:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `AWS_REGION` | `us-east-1` | AWS region for all workflows |
+| `ENABLE_AUTO_APPLY` | unset (off) | Set to `true` to auto-apply dev on merge to `main` |
 
 ## 4. GitHub environments
 
 Create two environments under **Settings → Environments**:
 
 ### `dev`
-- No required reviewers (auto-apply on merge to `main` is enabled)
-- Same secrets as repository, or environment-specific overrides
+- No required reviewers
+- Auto-apply on merge is **off by default** — set variable `ENABLE_AUTO_APPLY=true` to enable
 
 ### `prod`
 - Enable **Required reviewers** (recommended)
@@ -88,10 +93,11 @@ Create two environments under **Settings → Environments**:
 
 ## 5. Typical workflow
 
-1. Open a PR → `ci.yml` validates code, `terraform-plan.yml` posts plan comments
-2. Merge to `main` → `terraform-apply.yml` applies **dev** automatically
-3. Promote to prod → manually run **Terraform Apply** with `environment=prod`
-4. Reconfigure servers → run **Ansible Deploy** for the target environment
+1. Open a PR → `ci.yml` validates code; `terraform-plan.yml` plans if AWS secrets are set
+2. Configure secrets (see above) → re-run workflows or open a new PR
+3. Merge to `main` → apply runs only if `ENABLE_AUTO_APPLY=true` and secrets exist; otherwise run **Terraform Apply** manually
+4. Promote to prod → manually run **Terraform Apply** with `environment=prod`
+5. Reconfigure servers → run **Ansible Deploy** for the target environment
 
 ## 6. Ansible from GitHub Actions
 

@@ -1,0 +1,45 @@
+name: Check AWS configuration
+
+on:
+  workflow_call:
+    outputs:
+      aws_ready:
+        description: Whether required AWS secrets are configured
+        value: ${{ jobs.check.outputs.aws_ready }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      aws_ready: ${{ steps.validate.outputs.aws_ready }}
+    steps:
+      - name: Validate required secrets
+        id: validate
+        env:
+          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          TF_STATE_DYNAMODB_TABLE: ${{ secrets.TF_STATE_DYNAMODB_TABLE }}
+          SSH_KEY_NAME: ${{ secrets.SSH_KEY_NAME }}
+          ADMIN_CIDR: ${{ secrets.ADMIN_CIDR }}
+        run: |
+          missing=()
+
+          if [ -z "$AWS_ROLE_ARN" ] && { [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; }; then
+            missing+=("AWS_ROLE_ARN or (AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY)")
+          fi
+
+          [ -z "$TF_STATE_BUCKET" ] && missing+=("TF_STATE_BUCKET")
+          [ -z "$TF_STATE_DYNAMODB_TABLE" ] && missing+=("TF_STATE_DYNAMODB_TABLE")
+          [ -z "$SSH_KEY_NAME" ] && missing+=("SSH_KEY_NAME")
+          [ -z "$ADMIN_CIDR" ] && missing+=("ADMIN_CIDR")
+
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "aws_ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing GitHub Actions secrets: ${missing[*]}"
+            echo "Configure secrets before running Terraform plan/apply."
+            echo "See .github/GITHUB_SETUP.md for setup instructions."
+          else
+            echo "aws_ready=true" >> "$GITHUB_OUTPUT"
+          fi
